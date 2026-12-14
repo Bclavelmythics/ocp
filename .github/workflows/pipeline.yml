@@ -1,0 +1,53 @@
+name: pipeline
+
+# No pull_request trigger: this runs on your own machine.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so a deploy always picks up its own build.
+concurrency:
+  group: pipeline
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, linux]
+    env:
+      NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test
+        run: |
+          python3.12 -m venv .venv
+          .venv/bin/pip install -q -r requirements-dev.txt
+          .venv/bin/pytest -q
+
+      - name: Log in to OpenShift
+        env:
+          SERVER: ${{ vars.OPENSHIFT_SERVER }}
+          TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+        run: |
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" > /dev/null
+
+      - name: Build with S2I
+        run: |
+          git archive --format=tar.gz -o "$RUNNER_TEMP/src.tar.gz" HEAD
+          oc start-build pyapp --from-archive="$RUNNER_TEMP/src.tar.gz" --follow --wait -n "$NAMESPACE"
+
+      - name: Deploy
+        run: |
+          image=$(oc get istag pyapp:latest -n "$NAMESPACE" -o jsonpath='{.image.dockerImageReference}')
+          sed -e "s|IMAGE_PLACEHOLDER|$image|" -e "s|VERSION_PLACEHOLDER|${GITHUB_SHA::7}|" deploy/app.yaml |
+            oc apply -n "$NAMESPACE" -f -
+          oc rollout status deployment/pyapp -n "$NAMESPACE" --timeout=180s
+          echo "App URL: https://$(oc get route pyapp -n "$NAMESPACE" -o jsonpath='{.spec.host}')"
+
+      - name: Remove login
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig"
