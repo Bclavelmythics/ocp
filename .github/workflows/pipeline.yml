@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: [self-hosted, linux]
+    environment: mythics
     env:
       NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
     steps:
