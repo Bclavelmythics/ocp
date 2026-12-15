@@ -34,7 +34,7 @@ jobs:
           TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
         run: |
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
-          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" > /dev/null
+          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" --insecure-skip-tls-verify  > /dev/null
 
       - name: Build with S2I
         run: |
