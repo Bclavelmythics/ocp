@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pyapp
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:bclavelmythics/ocp.git
+    targetRevision: main
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pyapp-poc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
