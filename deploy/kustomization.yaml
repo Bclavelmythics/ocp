@@ -1,12 +1,12 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - app.yaml
+- app.yaml
 images:
-  - name: pyapp
-    newName: image-registry.openshift-image-registry.svc:5000/pyapp-poc/pyapp
-    newTag: latest
+- digest: sha256:855d160c45d85d4f9f718b96dfa56be3285221f3acacc8ccaa54c2c076e503a8
+  name: pyapp
+  newName: image-registry.openshift-image-registry.svc:5000/pyapp-poc/pyapp
 configMapGenerator:
-  - name: pyapp-config
-    literals:
-      - APP_VERSION=initial
+- literals:
+  - APP_VERSION=dea1c2c
+  name: pyapp-config
