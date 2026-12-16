@@ -43,6 +43,9 @@ jobs:
           git archive --format=tar.gz -o "$RUNNER_TEMP/src.tar.gz" HEAD
           oc start-build pyapp --from-archive="$RUNNER_TEMP/src.tar.gz" --follow --wait -n "$NAMESPACE" --insecure-skip-tls-verify
 
+      - name: Tag image with version
+        run: oc tag pyapp:latest "pyapp:${GITHUB_SHA::7}" -n "$NAMESPACE"
+        
       - name: Update manifest in Git
         run: |
           image=$(oc get istag pyapp:latest -n "$NAMESPACE" -o jsonpath='{.image.dockerImageReference}')
