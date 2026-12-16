@@ -36,12 +36,12 @@ jobs:
           TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
         run: |
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
-          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" > /dev/null
+          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" --insecure-skip-tls-verify > /dev/null
 
       - name: Build with S2I
         run: |
           git archive --format=tar.gz -o "$RUNNER_TEMP/src.tar.gz" HEAD
-          oc start-build pyapp --from-archive="$RUNNER_TEMP/src.tar.gz" --follow --wait -n "$NAMESPACE"
+          oc start-build pyapp --from-archive="$RUNNER_TEMP/src.tar.gz" --follow --wait -n "$NAMESPACE" --insecure-skip-tls-verify
 
       - name: Update manifest in Git
         run: |
