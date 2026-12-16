@@ -9,7 +9,7 @@ VERSION = os.getenv("APP_VERSION", "dev")
 
 @app.get("/")
 def index() -> dict[str, str]:
-    return {"message": "Hello from the pipeline POC with ArgoCD"}
+    return {"message": "Hello from the pipeline POC with ArgoCD","version": VERSION}
 
 
 @app.get("/healthz")
