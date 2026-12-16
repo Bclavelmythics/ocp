@@ -12,10 +12,13 @@ spec:
     spec:
       containers:
         - name: pyapp
-          image: IMAGE_PLACEHOLDER
+          image: pyapp
           env:
             - name: APP_VERSION
-              value: "VERSION_PLACEHOLDER"
+              valueFrom:
+                configMapKeyRef:
+                  name: pyapp-config
+                  key: APP_VERSION
           ports:
             - containerPort: 8080
           readinessProbe:
