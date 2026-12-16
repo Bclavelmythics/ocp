@@ -1,22 +1,24 @@
 name: pipeline
 
 # No pull_request trigger: this runs on your own machine.
+# paths-ignore stops the manifest commit this pipeline makes from starting another run.
 on:
   push:
     branches: [main]
+    paths-ignore: ['deploy/**']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # the last step commits the new image to deploy/
 
 # One run at a time, so a deploy always picks up its own build.
 concurrency:
   group: pipeline
 
 jobs:
-  build-and-deploy:
+  build-and-publish:
     runs-on: [self-hosted, linux]
-    environment: mythics
+    environment: mythics   # must match the environment name in your repo settings
     env:
       NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
     steps:
@@ -34,20 +36,29 @@ jobs:
           TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
         run: |
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
-          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" --insecure-skip-tls-verify  > /dev/null
+          KUBECONFIG="$RUNNER_TEMP/kubeconfig" oc login --token="$TOKEN" --server="$SERVER" > /dev/null
 
       - name: Build with S2I
         run: |
           git archive --format=tar.gz -o "$RUNNER_TEMP/src.tar.gz" HEAD
           oc start-build pyapp --from-archive="$RUNNER_TEMP/src.tar.gz" --follow --wait -n "$NAMESPACE"
 
-      - name: Deploy
+      - name: Update manifest in Git
         run: |
           image=$(oc get istag pyapp:latest -n "$NAMESPACE" -o jsonpath='{.image.dockerImageReference}')
-          sed -e "s|IMAGE_PLACEHOLDER|$image|" -e "s|VERSION_PLACEHOLDER|${GITHUB_SHA::7}|" deploy/app.yaml |
-            oc apply -n "$NAMESPACE" -f -
-          oc rollout status deployment/pyapp -n "$NAMESPACE" --timeout=180s
-          echo "App URL: https://$(oc get route pyapp -n "$NAMESPACE" -o jsonpath='{.spec.host}')"
+          (cd deploy && kustomize edit set image "pyapp=$image")
+          sed -i "s|APP_VERSION=.*|APP_VERSION=${GITHUB_SHA::7}|" deploy/kustomization.yaml
+          if git diff --quiet -- deploy/kustomization.yaml; then
+            echo "Manifest already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add deploy/kustomization.yaml
+          git commit -m "Deploy ${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Committed image $image. Argo CD will sync it."
 
       - name: Remove login
         if: always()
