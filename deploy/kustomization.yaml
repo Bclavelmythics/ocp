@@ -3,10 +3,10 @@ kind: Kustomization
 resources:
 - app.yaml
 images:
-- digest: sha256:8bc8982e0de5ae37e69a7b3a61b230ad2ad9814cf41141165fb93c22ed4f1fc8
+- digest: sha256:d3cca92dc2a71c7e9915b4a2765c1c503f679236529659c08141c021bb526031
   name: pyapp
   newName: image-registry.openshift-image-registry.svc:5000/pyapp-poc/pyapp
 configMapGenerator:
 - literals:
-  - APP_VERSION=fd907c7
+  - APP_VERSION=769dcb5
   name: pyapp-config
